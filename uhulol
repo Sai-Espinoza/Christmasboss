@@ -8,38 +8,14 @@ local muscleEvent = LocalPlayer:WaitForChild("muscleEvent")
 local chestRemote = ReplicatedStorage:WaitForChild("rEvents"):WaitForChild("christmasBossChestOpened")
 
 local SelectedBoss = nil
+local AutoCycle = false
+local CycleIndex = 1
 local HitInterval = 0.03
+local IsClaiming = false
 
 local BossConfigs = {
     {
-        ButtonText = "Peppermint Commander",
-        BossNames = {"PeppermintCommander", "Peppermint Commander"},
-        ChestNames = {"PeppermintCommanderChest", "Peppermint Commander Chest", "Christmas Chest"},
-        RemoteArgs = {
-            [1] = "PeppermintCommander",
-            [2] = 3,
-            [3] = {
-                [1] = "Toy Soldier Treadmill",
-                [2] = "75 Candy Canes",
-            },
-        }
-    },
-    {
-        ButtonText = "Frostfang Yeti",
-        BossNames = {"FrostfangYeti", "Frostfang Yeti"},
-        ChestNames = {"FrostfangYetiChest", "Frostfang Yeti Chest", "Christmas Chest"},
-        RemoteArgs = {
-            [1] = "FrostfangYeti",
-            [2] = 7,
-            [3] = {
-                [1] = "Permafrost Barbell",
-                [2] = "Snowberry Shake",
-                [3] = "50 Candy Canes",
-            },
-        }
-    },
-    {
-        ButtonText = "Cookie Crusher",
+        ButtonText = "1. Cookie Crusher",
         BossNames = {"CookieCrusher", "Cookie Crusher"},
         ChestNames = {"CookieCrusherChest", "Cookie Crusher Chest", "Christmas Chest"},
         RemoteArgs = {
@@ -54,7 +30,34 @@ local BossConfigs = {
         }
     },
     {
-        ButtonText = "KRAMPUS Warlord",
+        ButtonText = "2. Frostfang Yeti",
+        BossNames = {"FrostfangYeti", "Frostfang Yeti"},
+        ChestNames = {"FrostfangYetiChest", "Frostfang Yeti Chest", "Christmas Chest"},
+        RemoteArgs = {
+            [1] = "FrostfangYeti",
+            [2] = 7,
+            [3] = {
+                [1] = "Permafrost Barbell",
+                [2] = "Snowberry Shake",
+                [3] = "50 Candy Canes",
+            },
+        }
+    },
+    {
+        ButtonText = "3. Peppermint Commander",
+        BossNames = {"PeppermintCommander", "Peppermint Commander"},
+        ChestNames = {"PeppermintCommanderChest", "Peppermint Commander Chest", "Christmas Chest"},
+        RemoteArgs = {
+            [1] = "PeppermintCommander",
+            [2] = 3,
+            [3] = {
+                [1] = "Toy Soldier Treadmill",
+                [2] = "75 Candy Canes",
+            },
+        }
+    },
+    {
+        ButtonText = "4. KRAMPUS Warlord",
         BossNames = {"KRAMPUS Warlord", "KrampusWarlord", "Krampus Warlord"},
         ChestNames = {"KRAMPUS Warlord Chest", "KrampusWarlordChest", "Christmas Chest"},
         RemoteArgs = {
@@ -64,7 +67,7 @@ local BossConfigs = {
         }
     },
     {
-        ButtonText = "North Star Titan",
+        ButtonText = "5. North Star Titan",
         BossNames = {"North Star Titan", "NorthStarTitan"},
         ChestNames = {"North Star Titan Chest", "NorthStarTitanChest", "Christmas Chest"},
         RemoteArgs = {
@@ -92,8 +95,8 @@ end
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
-MainFrame.Size = UDim2.new(0, 230, 0, 285)
-MainFrame.Position = UDim2.new(0.5, -115, 0.15, 0)
+MainFrame.Size = UDim2.new(0, 235, 0, 330)
+MainFrame.Position = UDim2.new(0.5, -117, 0.15, 0)
 MainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
@@ -120,10 +123,33 @@ TitleLabel.Parent = MainFrame
 
 local Buttons = {}
 
+local CycleBtn = Instance.new("TextButton")
+CycleBtn.Size = UDim2.new(0, 210, 0, 36)
+CycleBtn.Position = UDim2.new(0.5, -105, 0, 40)
+CycleBtn.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+CycleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CycleBtn.Font = Enum.Font.GothamBold
+CycleBtn.TextSize = 12
+CycleBtn.Text = "Auto Cycle (Salitan): OFF"
+CycleBtn.Parent = MainFrame
+
+local CycleCorner = Instance.new("UICorner")
+CycleCorner.CornerRadius = UDim.new(0, 6)
+CycleCorner.Parent = CycleBtn
+
 local function updateButtons()
+    if AutoCycle then
+        CycleBtn.Text = "Auto Cycle (Salitan): ON"
+        CycleBtn.BackgroundColor3 = Color3.fromRGB(45, 170, 75)
+    else
+        CycleBtn.Text = "Auto Cycle (Salitan): OFF"
+        CycleBtn.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+    end
+
     for index, btn in ipairs(Buttons) do
         local cfg = BossConfigs[index]
-        if SelectedBoss == index then
+        local isCurrent = (AutoCycle and CycleIndex == index) or (not AutoCycle and SelectedBoss == index)
+        if isCurrent then
             btn.Text = cfg.ButtonText .. ": ON"
             btn.BackgroundColor3 = Color3.fromRGB(45, 170, 75)
         else
@@ -133,10 +159,19 @@ local function updateButtons()
     end
 end
 
+CycleBtn.MouseButton1Click:Connect(function()
+    AutoCycle = not AutoCycle
+    if AutoCycle then
+        SelectedBoss = nil
+        CycleIndex = 1
+    end
+    updateButtons()
+end)
+
 for i, cfg in ipairs(BossConfigs) do
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0, 206, 0, 34)
-    btn.Position = UDim2.new(0.5, -103, 0, 40 + ((i - 1) * 40))
+    btn.Size = UDim2.new(0, 210, 0, 34)
+    btn.Position = UDim2.new(0.5, -105, 0, 84 + ((i - 1) * 40))
     btn.BackgroundColor3 = Color3.fromRGB(170, 45, 55)
     btn.TextColor3 = Color3.fromRGB(255, 255, 255)
     btn.Font = Enum.Font.GothamBold
@@ -149,6 +184,7 @@ for i, cfg in ipairs(BossConfigs) do
     corner.Parent = btn
 
     btn.MouseButton1Click:Connect(function()
+        AutoCycle = false
         if SelectedBoss == i then
             SelectedBoss = nil
         else
@@ -161,8 +197,8 @@ for i, cfg in ipairs(BossConfigs) do
 end
 
 local CloseBtn = Instance.new("TextButton")
-CloseBtn.Size = UDim2.new(0, 206, 0, 28)
-CloseBtn.Position = UDim2.new(0.5, -103, 0, 245)
+CloseBtn.Size = UDim2.new(0, 210, 0, 28)
+CloseBtn.Position = UDim2.new(0.5, -105, 0, 290)
 CloseBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
 CloseBtn.TextColor3 = Color3.fromRGB(220, 220, 220)
 CloseBtn.Font = Enum.Font.GothamBold
@@ -176,6 +212,7 @@ CloseCorner.Parent = CloseBtn
 
 CloseBtn.MouseButton1Click:Connect(function()
     SelectedBoss = nil
+    AutoCycle = false
     ScreenGui:Destroy()
 end)
 
@@ -205,11 +242,14 @@ local function findTargetChest(chestNames)
 end
 
 local function claimBossChest(cfg)
+    if IsClaiming then return end
+    IsClaiming = true
+
     local char = LocalPlayer.Character
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
 
-    task.wait(0.3)
+    task.wait(0.25)
     local chest = findTargetChest(cfg.ChestNames)
 
     if chest and hrp then
@@ -230,7 +270,17 @@ local function claimBossChest(cfg)
             end
         end
 
-        task.wait(0.25)
+        if fireproximityprompt then
+            for _, prompt in ipairs(chest:GetDescendants()) do
+                if prompt:IsA("ProximityPrompt") then
+                    pcall(function()
+                        fireproximityprompt(prompt)
+                    end)
+                end
+            end
+        end
+
+        task.wait(0.35)
     end
 
     pcall(function()
@@ -246,64 +296,97 @@ local function claimBossChest(cfg)
         hum.PlatformStand = false
         hum:ChangeState(Enum.HumanoidStateType.GettingUp)
     end
+
+    task.wait(0.2)
+    IsClaiming = false
+end
+
+local function advanceCycle()
+    if AutoCycle then
+        CycleIndex = CycleIndex + 1
+        if CycleIndex > #BossConfigs then
+            CycleIndex = 1
+        end
+        updateButtons()
+    end
 end
 
 task.spawn(function()
     local wasFighting = false
     local lastBossIndex = nil
+    local missingFrames = 0
 
     while true do
-        if SelectedBoss then
-            local cfg = BossConfigs[SelectedBoss]
-            lastBossIndex = SelectedBoss
-            local bossModel = findTargetBoss(cfg.BossNames)
-            local char = LocalPlayer.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        if not IsClaiming then
+            local activeIndex = AutoCycle and CycleIndex or SelectedBoss
 
-            if bossModel and char and hrp then
-                local hitbox = bossModel:FindFirstChild("BossDamageHitbox", true)
-                local bossPart = bossModel:FindFirstChild("Boss") or bossModel:FindFirstChild("HumanoidRootPart") or bossModel:FindFirstChildWhichIsA("BasePart", true)
+            if activeIndex then
+                local cfg = BossConfigs[activeIndex]
+                lastBossIndex = activeIndex
+                local bossModel = findTargetBoss(cfg.BossNames)
+                local char = LocalPlayer.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
 
-                if not (bossPart and bossPart:IsA("BasePart")) then
-                    bossPart = hitbox
-                end
+                if bossModel and char and hrp then
+                    local hitbox = bossModel:FindFirstChild("BossDamageHitbox", true)
+                    local bossPart = bossModel:FindFirstChild("Boss") or bossModel:FindFirstChild("HumanoidRootPart") or bossModel:FindFirstChildWhichIsA("BasePart", true)
 
-                local health = (bossPart and bossPart:GetAttribute("Health")) or (bossModel:GetAttribute("Health"))
-                local bossHum = bossModel:FindFirstChildOfClass("Humanoid")
-                local isAlive = true
-
-                if typeof(health) == "number" and health <= 0 then
-                    isAlive = false
-                elseif bossHum and bossHum.Health <= 0 then
-                    isAlive = false
-                end
-
-                if bossPart and isAlive then
-                    wasFighting = true
-                    local offsetY = (bossPart.Size.Y / 2) + 3
-                    hrp.CFrame = bossPart.CFrame * CFrame.new(0, offsetY, 0)
-                    hrp.AssemblyLinearVelocity = Vector3.zero
-                    hrp.AssemblyAngularVelocity = Vector3.zero
-
-                    local backpack = LocalPlayer:FindFirstChild("Backpack")
-                    local punch = char:FindFirstChild("Punch") or (backpack and backpack:FindFirstChild("Punch"))
-                    if punch and punch.Parent ~= char then
-                        punch.Parent = char
+                    if not (bossPart and bossPart:IsA("BasePart")) then
+                        bossPart = hitbox
                     end
 
-                    muscleEvent:FireServer("punch", "leftHand")
-                    muscleEvent:FireServer("punch", "rightHand")
+                    local health = (bossPart and bossPart:GetAttribute("Health")) or (bossModel:GetAttribute("Health"))
+                    local bossHum = bossModel:FindFirstChildOfClass("Humanoid")
+                    local isAlive = true
+
+                    if typeof(health) == "number" and health <= 0 then
+                        isAlive = false
+                    elseif bossHum and bossHum.Health <= 0 then
+                        isAlive = false
+                    end
+
+                    if bossPart and isAlive then
+                        wasFighting = true
+                        missingFrames = 0
+                        local offsetY = (bossPart.Size.Y / 2) + 3
+                        hrp.CFrame = bossPart.CFrame * CFrame.new(0, offsetY, 0)
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                        hrp.AssemblyAngularVelocity = Vector3.zero
+
+                        local backpack = LocalPlayer:FindFirstChild("Backpack")
+                        local punch = char:FindFirstChild("Punch") or (backpack and backpack:FindFirstChild("Punch"))
+                        if punch and punch.Parent ~= char then
+                            punch.Parent = char
+                        end
+
+                        muscleEvent:FireServer("punch", "leftHand")
+                        muscleEvent:FireServer("punch", "rightHand")
+                    elseif wasFighting then
+                        wasFighting = false
+                        claimBossChest(cfg)
+                        advanceCycle()
+                    elseif AutoCycle then
+                        missingFrames = missingFrames + 1
+                        if missingFrames >= 35 then
+                            missingFrames = 0
+                            advanceCycle()
+                        end
+                    end
                 elseif wasFighting then
                     wasFighting = false
                     claimBossChest(cfg)
+                    advanceCycle()
+                elseif AutoCycle then
+                    missingFrames = missingFrames + 1
+                    if missingFrames >= 35 then
+                        missingFrames = 0
+                        advanceCycle()
+                    end
                 end
-            elseif wasFighting then
+            elseif wasFighting and lastBossIndex then
                 wasFighting = false
-                claimBossChest(cfg)
+                claimBossChest(BossConfigs[lastBossIndex])
             end
-        elseif wasFighting and lastBossIndex then
-            wasFighting = false
-            claimBossChest(BossConfigs[lastBossIndex])
         end
 
         task.wait(HitInterval)
